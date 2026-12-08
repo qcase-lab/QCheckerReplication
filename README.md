@@ -14,3 +14,5 @@ pip install "qiskit==0.20.1"
 
 Run buggy file:
 python3 main.py run -r qiskit -b 1 -v buggy
+
+Run on bugs4q dataset and analyze results using the code provided in resultsAnalysis.
