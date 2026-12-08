@@ -1,0 +1,57 @@
+import csv
+import re
+from collections import defaultdict
+from pathlib import Path
+
+RESULTS_DIR = Path(r"C:\Users\hibat\QChecker\QChecker_Results")
+OUT_CSV = Path("type_results.csv")
+
+BUG_TYPES = {
+    "Output Wrong":      [5, 7, 8, 10, 11, 12, 14, 16, 17, 21, 25, 26, 27, 29, 31, 39],
+    "Throw Exception":   [1, 2, 3, 6, 13, 15, 18, 19, 20, 24, 28, 35, 36, 37, 38, 40, 42],
+    "Simulation Failed": [4, 41],
+    "Complex Output":    [22, 23, 30, 32, 34],
+    "Command Wrong":     [9],
+    "SyntaxError":       [33],
+}
+TYPE_OF = {n: t for t, ids in BUG_TYPES.items() for n in ids}
+
+def rules_in(path):
+    if not path.exists():
+        return None
+    text = path.read_text(errors="replace")
+    return re.findall(r"Successfully checked the rule\s+([A-Za-z0-9_]+)\s*:", text)
+
+def main():
+    rows, per_type = [], defaultdict(lambda: [0, 0, 0])   
+    for n in range(1, 43):
+        t = TYPE_OF[n]
+        rules = rules_in(RESULTS_DIR / f"buggy_{n}_results.txt")
+        per_type[t][0] += 1
+        if rules is None:
+            per_type[t][2] += 1
+            rows.append([n, t, "NO RESULTS FILE", ""])
+            continue
+        flagged = len(rules) > 0
+        per_type[t][1] += flagged
+        rows.append([n, t, "flagged" if flagged else "nothing flagged", " ".join(sorted(set(rules)))])
+
+    with open(OUT_CSV, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["bug_id", "bug_type", "qchecker", "rules_fired"])
+        w.writerows(rows)
+
+    print(f"{'Bug type':<20}{'Bugs':>5}{'Flagged':>9}{'Rate':>8}")
+    tb = tf = tm = 0
+    for t, (b, fl, miss) in per_type.items():
+        rate = f"{fl / (b - miss):.0%}" if b - miss else "-"
+        print(f"{t:<20}{b:>5}{fl:>9}{rate:>8}" + (f"   ({miss} results file(s) missing)" if miss else ""))
+        tb += b; tf += fl; tm += miss
+    print(f"{'TOTAL':<20}{tb:>5}{tf:>9}{(tf / (tb - tm) if tb - tm else 0):>8.0%}")
+    if tm:
+        print(f"Note: {tm} results file(s) were missing and are not counted as flagged.")
+    print(f"Details: {OUT_CSV.resolve()}")
+
+
+if __name__ == "__main__":
+    main()
